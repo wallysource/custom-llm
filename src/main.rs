@@ -1,6 +1,6 @@
 use std::io;
 use std::collections::HashMap;
-
+//wrapper to interact with the llm itself
 type EntityID = u64;
 type ActionID = u64;
 #[derive(Debug, Clone)]
@@ -91,6 +91,58 @@ impl World{
         self.vocabulary.register(name, ConceptType::Action);
         self.actions.push(Action { id, name: name.to_string(), agent, target, attributes });
         id
+    }
+}
+// llm parts
+struct Transformer{
+    weights: Vec<f64>,
+    bias: f64
+}
+struct Layer{
+    neurons: Vec<Transformer>
+}
+struct Network{
+    layers: Vec<Layer>
+}
+impl Network {
+    fn new()->Self
+    {
+        Self {layers: Vec::new()}
+    }
+    fn forward(&self, input: &[f64]) -> Vec<f64> {
+        let mut current = input.to_vec();
+
+        for layer in &self.layers {
+            let mut next = Vec::new();
+
+            for neuron in &layer.neurons {
+                let sum: f64 = neuron.weights
+                    .iter()
+                    .zip(&current)
+                    .map(|(w, x)| w * x)
+                    .sum();
+
+                let result = (sum + neuron.bias).max(0.0);
+
+                next.push(result);
+            }
+
+            current = next;
+        }
+
+        return current;
+    }
+    fn calculate_loss(
+        expected: &[f64],
+        actual: &[f64]
+    ) -> f64 {
+        let mut loss = 0.0;
+
+        for (e, a) in expected.iter().zip(actual) {
+            loss += (e - a).powi(2);
+        }
+
+        return loss / expected.len() as f64;
     }
 }
 fn main()
