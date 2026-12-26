@@ -1,4 +1,4 @@
-use std::{collections::HashMap, hash::Hash};
+use std::collections::HashMap;
 use std::io;
 struct Tokenizer
 {
@@ -79,11 +79,11 @@ impl Matrix {
         );
         self.data[row * self.cols + col]
     }
-    pub fn add_toself(&self,b:&Matrix)
+    pub fn add_toself(&mut self,b:&Matrix)
     {
-        for i in b.rows
+        for i in 0..b.rows
         {
-            for j in b.cols
+            for j in 0..b.cols
             {
                 self.set(i,j,b.get(i,j)+self.get(i,j));
             }
@@ -91,27 +91,29 @@ impl Matrix {
     }
     pub fn add(&self,b:&Matrix)->Matrix
     {
-        for i in b.rows
+        let mut res = Matrix::new(self.rows,self.cols);
+        for i in 0..b.rows
         {
-            for j in b.cols
+            for j in 0..b.cols
             {
-                self.set(i,j,b.get(i,j)+self.get(i,j));
+                res.set(i,j,b.get(i,j)+self.get(i,j));
             }
         }
+        res
     }
-    pub fn transpose_self(&self)
+    pub fn transpose_self(&mut self)
     {
-        let temp = Matrix::new(self.rows,self.cols);
-        for i in self.rows
+        let mut temp = Matrix::new(self.rows,self.cols);
+        for i in 0..self.rows
         {
-            for j in self.cols
+            for j in 0..self.cols
             {
                 temp.set(i,j,self.get(i,j));
             }
         }
-        for i in self.rows
+        for i in 0..self.rows
         {
-            for j in self.cols
+            for j in 0..self.cols
             {
                 self.set(i,j,temp.get(j,i));
             }
@@ -119,30 +121,60 @@ impl Matrix {
     }
     pub fn transpose(&self)->Matrix
     {
-        let temp = Matrix::new(self.rows,self.cols);
-        for i in self.rows
+        let mut temp = Matrix::new(self.rows,self.cols);
+        for i in 0..self.rows
         {
-            for j in self.cols
+            for j in 0..self.cols
             {
                 temp.set(i,j,self.get(i,j));
             }
         }
-        for i in self.rows
+        for i in 0..self.rows
         {
-            for j in self.cols
+            for j in 0..self.cols
             {
                 temp.set(i,j,self.get(j, i));
             }
         }
         return temp;
     }
-    pub fn multiply_self(&self,w:&Matrix)
-    {
-
-    }
     pub fn multiply(&self,w:&Matrix)->Matrix
     {
+        assert_eq!(self.cols, w.rows, "dimension mismatch");
+        let mut result = Matrix::new(self.rows, w.cols);
 
+        for i in 0..self.rows {
+            for j in 0..w.cols {
+                let sum = (0..self.cols)
+                    .map(|k| self.get(i, k) * w.get(k, j))
+                    .sum();
+                result.set(i, j, sum);
+            }
+        }
+        result
+    }
+    pub fn print_toterminal(&self)
+    {
+        for i in 0..self.rows
+        {
+            for j in 0..self.cols
+            {
+                print!("{} ",self.get(i, j))
+            }
+            println!("");
+        }
+    }
+    pub fn copy(&self)->Matrix
+    {
+        let mut temp = Matrix::new(self.rows,self.cols);
+        for i in 0..self.rows
+        {
+            for j in 0..self.cols
+            {
+                temp.set(i, j, self.get(i, j));
+            }
+        }
+        return temp;
     }
 }
 pub struct Neuron{
@@ -152,15 +184,39 @@ pub struct Neuron{
     pub outputsize:usize,
 }
 impl Neuron{
-    pub fn new(weight:Matrix,bias:Matrix) ->Self
+    pub fn new(weight:&Matrix,bias:&Matrix) ->Self
     {
         //if input is column matrix of size 3 (neuron takes 3 inputs, returns 4 outputs) then weights will be 3 wide and 4 tall
-        Self { weights: weight, bias: bias, inputsize: weight.rows, outputsize: weight.cols }
+        Self { weights: weight.copy(), bias: *bias, inputsize: weight.rows, outputsize: weight.cols }
     }
     pub fn compute_result(&self,a:Matrix)->Matrix
     {
         return a.multiply(&self.weights).add(&self.bias);
     }
+}
+pub struct NeuronLayer{
+    pub inputs:i32,
+    pub inputlist:Vec<f32>,
+    pub neurons:Vec<Neuron>,
+    pub outputs:i32,
+    pub outputlist:Vec<f32>
+}
+impl NeuronLayer{
+    pub fn new(inp:i32,out:i32,neu:Vec<Neuron>)->Self
+    {
+        let mut inputlis:Vec<f32> = Vec::new();
+        let mut outputlis:Vec<f32> = Vec::new();
+        for i in 0..inp
+        {
+            inputlis.push(0.0);
+        }
+        for i in 0..out
+        {
+            outputlis.push(0.0);
+        }
+        Self { inputs: inp, inputlist: inputlis, neurons: neu, outputs: out, outputlist: Vec::new() }
+    }
+
 }
 fn main()
 {
@@ -173,6 +229,8 @@ fn main()
     println!("encoding input: {:?}",tokenizer.encode(&input));
     let ve:Vec<usize> = tokenizer.encode(&input);
     println!("decoding it back: {:?}",tokenizer.decode(&ve));
+
+    //pausing until user reads output
     input = String::new();
     println!("press ENTER to continue");
     io::stdin().read_line(&mut input).expect("no");
